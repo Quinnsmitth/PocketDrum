@@ -1,23 +1,73 @@
-
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   Text,
   View,
   Pressable,
-  StyleSheet,
   ScrollView,
   StatusBar,
   useWindowDimensions,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { useAudioPlayer, setAudioModeAsync } from 'expo-audio';
+import { styles } from './SequencerStyles';
+
+const STEPS = 16;
+
+
+const SOUNDS = {
+  kick: require('../assets/sounds/kick-punch-beater.wav'),
+  snare: require('../assets/sounds/snare-crisp.wav'),
+  hihat: require('../assets/sounds/hat-closed.wav'),
+  cymbal: require('../assets/sounds/cymbal-modal.wav'),
+  tom1: require('../assets/sounds/kick-boom-click.wav'),
+  tom2: require('../assets/sounds/kick-soft-click.wav'),
+  bass: require('../assets/sounds/kick-hard-beater.wav'),
+};
+
+function restart(player) {
+  if (!player) return;
+  try {
+    player.seekTo(0);
+    player.play();
+  } catch (error) {
+    console.log('Playback error:', error);
+  }
+}
 
 export function Sequencer({ navigation }) {
   const { width } = useWindowDimensions();
 
+  // One audio player per row. Called individually so the hook order never changes.
+  const kickPlayer = useAudioPlayer(SOUNDS.kick);
+  const snarePlayer = useAudioPlayer(SOUNDS.snare);
+  const hihatPlayer = useAudioPlayer(SOUNDS.hihat);
+  const cymbalPlayer = useAudioPlayer(SOUNDS.cymbal);
+  const tom1Player = useAudioPlayer(SOUNDS.tom1);
+  const tom2Player = useAudioPlayer(SOUNDS.tom2);
+  const bassPlayer = useAudioPlayer(SOUNDS.bass);
+  const players = [
+    kickPlayer,
+    snarePlayer,
+    hihatPlayer,
+    cymbalPlayer,
+    tom1Player,
+    tom2Player,
+    bassPlayer,
+  ];
+  const playersRef = useRef(players);
+  playersRef.current = players;
+
+  // Let the sequencer play even when the iPhone's silent switch is on.
+  useEffect(() => {
+    setAudioModeAsync({ playsInSilentMode: true }).catch((error) =>
+      console.log('Audio mode error:', error)
+    );
+  }, []);
+
   // Dynamically size the 16 steps to fit the screen.
   const stepWidth = Math.max(22, Math.min(44, (width - 240) / 16));
-  const gridWidth = (stepWidth + 2) * 16;
+  const gridWidth = (stepWidth + 2) * STEPS;
 
   // Handle orientation when entering and leaving the Sequencer.
   useFocusEffect(
@@ -55,6 +105,9 @@ export function Sequencer({ navigation }) {
         clearTimeout(fallback);
         unsubscribe();
 
+        // Stop the beat when leaving the screen.
+        setIsPlaying(false);
+
         ScreenOrientation.lockAsync(
           ScreenOrientation.OrientationLock.PORTRAIT_UP
         ).catch((error) => {
@@ -71,25 +124,74 @@ export function Sequencer({ navigation }) {
     'Cymbal',
     'Tom1',
     'Tom2',
-    'Base',
+    'Bass',
   ];
 
   // Initialize 7 rows of 16 steps.
   const [pattern, setPattern] = useState(
-    Array.from({ length: 7 }, () => Array(16).fill(false))
+    Array.from({ length: 7 }, () => Array(STEPS).fill(false))
   );
 
   const [bpm, setBpm] = useState(120);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [currentStep, setCurrentStep] = useState(-1);
 
-  // Toggle an individual step.
+  // Refs let the running loop see the latest pattern/BPM without restarting.
+  const patternRef = useRef(pattern);
+  const bpmRef = useRef(bpm);
+  patternRef.current = pattern;
+  bpmRef.current = bpm;
+
+  // Playback loop: 16th notes, with drift correction so tempo stays steady.
+  useEffect(() => {
+    if (!isPlaying) {
+      setCurrentStep(-1);
+      return undefined;
+    }
+
+    let step = 0;
+    let nextTime = Date.now();
+    let timer = null;
+    let cancelled = false;
+
+    const tick = () => {
+      if (cancelled) return;
+
+      patternRef.current.forEach((row, rowIndex) => {
+        if (row[step]) restart(playersRef.current[rowIndex]);
+      });
+      setCurrentStep(step);
+
+      step = (step + 1) % STEPS;
+      const stepMs = 60000 / bpmRef.current / 4;
+      nextTime += stepMs;
+
+      // If we fell far behind (app paused, etc.), resync instead of bursting.
+      const now = Date.now();
+      if (nextTime < now - stepMs) nextTime = now;
+
+      timer = setTimeout(tick, Math.max(0, nextTime - now));
+    };
+
+    tick();
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [isPlaying]);
+
+  // Toggle an individual step. Turning a step on previews its sound.
   const toggleStep = (rowIndex, stepIndex) => {
-    const newPattern = pattern.map((row) => [...row]);
+    const turningOn = !pattern[rowIndex][stepIndex];
 
-    newPattern[rowIndex][stepIndex] =
-      !newPattern[rowIndex][stepIndex];
+    setPattern((prev) => {
+      const newPattern = prev.map((row) => [...row]);
+      newPattern[rowIndex][stepIndex] = !newPattern[rowIndex][stepIndex];
+      return newPattern;
+    });
 
-    setPattern(newPattern);
+    if (turningOn && !isPlaying) restart(players[rowIndex]);
   };
 
   // Adjust BPM between 40 and 200.
@@ -180,7 +282,7 @@ export function Sequencer({ navigation }) {
 
                 {/* Step Numbers */}
                 <View style={styles.stepNumbersRow}>
-                  {Array.from({ length: 16 }).map((_, i) => (
+                  {Array.from({ length: STEPS }).map((_, i) => (
                     <Text
                       key={i}
                       style={[
@@ -190,6 +292,7 @@ export function Sequencer({ navigation }) {
                           marginRight: 2,
                         },
                         i % 4 === 0 && styles.boldStepNumber,
+                        i === currentStep && styles.currentStepNumber,
                       ]}
                     >
                       {i + 1}
@@ -222,6 +325,10 @@ export function Sequencer({ navigation }) {
                             step
                               ? styles.stepActive
                               : styles.stepInactive,
+                            stepIndex === currentStep &&
+                              (step
+                                ? styles.stepPlayingActive
+                                : styles.stepPlayingInactive),
                           ]}
                         />
                       ))}
@@ -277,273 +384,3 @@ export function Sequencer({ navigation }) {
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: '#ffffff',
-  },
-
-  scrollContent: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-  },
-
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 2,
-    paddingLeft: 55,
-    paddingRight: 55,
-    paddingTop: 10,
-    minHeight: 55,
-  },
-
-  headerButtons: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-
-  mainTitle: {
-    fontSize: 20,
-    lineHeight: 28,
-    fontWeight: 'bold',
-    color: '#111111',
-  },
-
-  subTitle: {
-    fontSize: 12,
-    color: '#666666',
-    marginTop: 1,
-  },
-
-  homeButton: {
-    borderWidth: 1.5,
-    borderColor: '#222222',
-    borderRadius: 8,
-    paddingVertical: 5,
-    paddingHorizontal: 14,
-    backgroundColor: '#ffffff',
-  },
-
-  homeButtonText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#111111',
-  },
-
-  saveButton: {
-    borderWidth: 1.5,
-    borderColor: '#222222',
-    borderRadius: 8,
-    paddingVertical: 7,
-    paddingHorizontal: 20,
-  },
-
-  saveButtonText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#111111',
-  },
-
-  mainLayout: {
-    flex: 1,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-
-  gridSection: {
-    flex: 1,
-  },
-
-  gridHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 3,
-    paddingHorizontal: 8,
-  },
-
-  sectionTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#111111',
-  },
-
-  horizontalScrollContainer: {
-    flexGrow: 0,
-  },
-
-  stepNumbersRow: {
-    flexDirection: 'row',
-    marginBottom: 2,
-  },
-
-  stepNumber: {
-    textAlign: 'center',
-    fontSize: 9,
-    color: '#888888',
-  },
-
-  boldStepNumber: {
-    fontWeight: 'bold',
-    color: '#111111',
-  },
-
-  instrumentBlock: {
-    marginBottom: 3,
-  },
-
-  instrumentLabel: {
-    fontSize: 10,
-    fontWeight: '600',
-    color: '#222222',
-    marginBottom: 1,
-  },
-
-  stepsRow: {
-    flexDirection: 'row',
-    gap: 2,
-  },
-
-  step: {
-    height: 20,
-    borderRadius: 3,
-    borderWidth: 1,
-  },
-
-  stepInactive: {
-    backgroundColor: '#ffffff',
-    borderColor: '#cccccc',
-  },
-
-  stepActive: {
-    backgroundColor: '#1c1c1e',
-    borderColor: '#1c1c1e',
-  },
-
-  legendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 3,
-  },
-
-  legendBox: {
-    width: 8,
-    height: 8,
-    backgroundColor: '#1c1c1e',
-    borderRadius: 2,
-    marginRight: 6,
-  },
-
-  legendText: {
-    fontSize: 9,
-    color: '#666666',
-  },
-
-  controlsSection: {
-    width: 190,
-    paddingRight: 20,
-    justifyContent: 'flex-end',
-  },
-
-  controlBtn: {
-    borderWidth: 1.5,
-    borderColor: '#222222',
-    borderRadius: 6,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-  },
-
-  activeControlBtn: {
-    backgroundColor: '#f0f0f0',
-  },
-
-  controlBtnText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#111111',
-  },
-
-  statusText: {
-    fontSize: 10,
-    color: '#777777',
-    marginLeft: 55,
-    marginBottom: 2,
-  },
-
-  tempoSection: {
-    marginTop: 'auto',
-    marginBottom: 45,
-    marginLeft: 8,
-  },
-
-  tempoHeaderRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 4,
-  },
-
-  tempoTitle: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: '#111111',
-  },
-
-  tempoRange: {
-    fontSize: 10,
-    color: '#777777',
-  },
-
-  bpmControls: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-
-  bpmBtn: {
-    width: 32,
-    height: 32,
-    borderWidth: 1,
-    borderColor: '#cccccc',
-    borderRadius: 6,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-  },
-
-  bpmBtnText: {
-    fontSize: 16,
-    fontWeight: '400',
-    color: '#111111',
-  },
-
-  bpmValueBox: {
-    flex: 1,
-    height: 32,
-    borderWidth: 1,
-    borderColor: '#cccccc',
-    borderRadius: 6,
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 2,
-  },
-
-  bpmValue: {
-    fontSize: 14,
-    fontWeight: 'bold',
-    color: '#111111',
-  },
-
-  bpmUnit: {
-    fontSize: 10,
-    color: '#666666',
-  },
-});
