@@ -32,3 +32,4 @@ ios/
 # Temporary files
 *.log
 *.tmp
+firebase/config.js

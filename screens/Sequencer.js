@@ -1,5 +1,6 @@
 
 import React, { useState, useCallback } from 'react';
+
 import {
   Text,
   View,
@@ -8,61 +9,20 @@ import {
   ScrollView,
   StatusBar,
   useWindowDimensions,
+  Alert,
 } from 'react-native';
+
 import { useFocusEffect } from '@react-navigation/native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
-export function Sequencer({ navigation }) {
+import { savePattern } from '../firebase/database';
+import { auth } from '../firebase/config';
+
+export function Sequencer({ navigation, route }) {
   const { width } = useWindowDimensions();
 
-  // Dynamically size the 16 steps to fit the screen.
   const stepWidth = Math.max(22, Math.min(44, (width - 240) / 16));
   const gridWidth = (stepWidth + 2) * 16;
-
-  // Handle orientation when entering and leaving the Sequencer.
-  useFocusEffect(
-    useCallback(() => {
-      let orientationChanged = false;
-
-      const setLandscape = async () => {
-        if (orientationChanged) return;
-
-        orientationChanged = true;
-
-        try {
-          await ScreenOrientation.lockAsync(
-            ScreenOrientation.OrientationLock.LANDSCAPE
-          );
-
-          console.log('Landscape orientation enabled');
-        } catch (error) {
-          console.error('Landscape orientation error:', error);
-        }
-      };
-
-      const unsubscribe = navigation.addListener(
-        'transitionEnd',
-        (event) => {
-          if (!event.data?.closing) {
-            setLandscape();
-          }
-        }
-      );
-
-      const fallback = setTimeout(setLandscape, 500);
-
-      return () => {
-        clearTimeout(fallback);
-        unsubscribe();
-
-        ScreenOrientation.lockAsync(
-          ScreenOrientation.OrientationLock.PORTRAIT_UP
-        ).catch((error) => {
-          console.error('Portrait orientation error:', error);
-        });
-      };
-    }, [navigation])
-  );
 
   const instruments = [
     'Kick',
@@ -74,30 +34,106 @@ export function Sequencer({ navigation }) {
     'Base',
   ];
 
-  // Initialize 7 rows of 16 steps.
-  const [pattern, setPattern] = useState(
+  // Lock landscape while on the sequencer.
+  useFocusEffect(
+    useCallback(() => {
+      ScreenOrientation.lockAsync(
+        ScreenOrientation.OrientationLock.LANDSCAPE
+      ).catch((error) => {
+        console.error('Orientation error:', error);
+      });
+
+      return () => {
+        ScreenOrientation.lockAsync(
+          ScreenOrientation.OrientationLock.PORTRAIT_UP
+        ).catch((error) => {
+          console.error('Orientation error:', error);
+        });
+      };
+    }, [])
+  );
+
+  // Load a saved pattern if one was passed through navigation.
+  const [pattern, setPattern] = useState(() =>
+    route.params?.pattern?.pattern ??
     Array.from({ length: 7 }, () => Array(16).fill(false))
   );
 
-  const [bpm, setBpm] = useState(120);
+  const [bpm, setBpm] = useState(() =>
+    route.params?.pattern?.bpm ?? 120
+  );
+
   const [isPlaying, setIsPlaying] = useState(false);
 
-  // Toggle an individual step.
+  // Toggle a step.
   const toggleStep = (rowIndex, stepIndex) => {
-    const newPattern = pattern.map((row) => [...row]);
+    setPattern((previous) => {
+      const newPattern = previous.map((row) => [...row]);
 
-    newPattern[rowIndex][stepIndex] =
-      !newPattern[rowIndex][stepIndex];
+      newPattern[rowIndex][stepIndex] =
+        !newPattern[rowIndex][stepIndex];
 
-    setPattern(newPattern);
+      return newPattern;
+    });
   };
 
-  // Adjust BPM between 40 and 200.
+  // Adjust BPM.
   const adjustBpm = (delta) => {
-    setBpm((prev) => Math.min(200, Math.max(40, prev + delta)));
+    setBpm((previous) =>
+      Math.min(200, Math.max(40, previous + delta))
+    );
   };
 
-  // Return to Home.
+  // Save the current pattern to Firestore.
+  const handleSave = () => {
+    if (!auth.currentUser) {
+      Alert.alert(
+        'Login Required',
+        'Please log in before saving drum patterns.'
+      );
+      return;
+    }
+
+    Alert.prompt(
+      'Save Beat',
+      'Enter a name for your drum pattern:',
+      async (name) => {
+        const trimmedName = name?.trim();
+
+        if (!trimmedName) {
+          Alert.alert(
+            'Invalid Name',
+            'Please enter a pattern name.'
+          );
+          return;
+        }
+
+        try {
+          await savePattern({
+            name: trimmedName,
+            bpm,
+            pattern,
+            instruments,
+          });
+
+          Alert.alert(
+            'Beat Saved!',
+            `${trimmedName} was successfully saved to your account.`
+          );
+        } catch (error) {
+          console.error('Error saving pattern:', error);
+
+          Alert.alert(
+            'Save Failed',
+            error.message || 'Could not save your drum pattern.'
+          );
+        }
+      },
+      'plain-text',
+      'My Beat'
+    );
+  };
+
   const goHome = () => {
     navigation.navigate('Home');
   };
@@ -106,7 +142,6 @@ export function Sequencer({ navigation }) {
     <View style={styles.safeArea}>
       <StatusBar barStyle="dark-content" />
 
-      {/* Top Header */}
       <View style={styles.headerRow}>
         <View>
           <Text style={styles.mainTitle}>Beat editor</Text>
@@ -116,8 +151,6 @@ export function Sequencer({ navigation }) {
         </View>
 
         <View style={styles.headerButtons}>
-
-          {/* Play / Stop Controls */}
           <Pressable
             style={[
               styles.controlBtn,
@@ -145,22 +178,20 @@ export function Sequencer({ navigation }) {
             <Text style={styles.homeButtonText}>Home</Text>
           </Pressable>
 
-          <Pressable style={styles.saveButton}>
-            {/* TODO: Add save functionality */}
+          <Pressable
+            style={styles.saveButton}
+            onPress={handleSave}
+          >
             <Text style={styles.saveButtonText}>Save</Text>
           </Pressable>
         </View>
       </View>
 
-      {/* Playback Status */}
       <Text style={styles.statusText}>
         {isPlaying ? 'Playing...' : 'Stopped'}
       </Text>
 
-      {/* Main Landscape Layout */}
       <View style={styles.mainLayout}>
-
-        {/* Left Column: Sequencer Grid */}
         <View style={styles.gridSection}>
           <View style={styles.gridHeaderRow}>
             <Text style={styles.sectionTitle}>Your pattern</Text>
@@ -177,27 +208,24 @@ export function Sequencer({ navigation }) {
               style={styles.horizontalScrollContainer}
             >
               <View style={{ width: gridWidth }}>
-
-                {/* Step Numbers */}
                 <View style={styles.stepNumbersRow}>
-                  {Array.from({ length: 16 }).map((_, i) => (
+                  {Array.from({ length: 16 }).map((_, index) => (
                     <Text
-                      key={i}
+                      key={index}
                       style={[
                         styles.stepNumber,
                         {
                           width: stepWidth,
                           marginRight: 2,
                         },
-                        i % 4 === 0 && styles.boldStepNumber,
+                        index % 4 === 0 && styles.boldStepNumber,
                       ]}
                     >
-                      {i + 1}
+                      {index + 1}
                     </Text>
                   ))}
                 </View>
 
-                {/* Instrument Rows */}
                 {instruments.map((instrument, rowIndex) => (
                   <View
                     key={rowIndex}
@@ -216,9 +244,7 @@ export function Sequencer({ navigation }) {
                           }
                           style={[
                             styles.step,
-                            {
-                              width: stepWidth,
-                            },
+                            { width: stepWidth },
                             step
                               ? styles.stepActive
                               : styles.stepInactive,
@@ -231,7 +257,6 @@ export function Sequencer({ navigation }) {
               </View>
             </ScrollView>
 
-            {/* Legend */}
             <View style={styles.legendRow}>
               <View style={styles.legendBox} />
               <Text style={styles.legendText}>
@@ -241,10 +266,7 @@ export function Sequencer({ navigation }) {
           </ScrollView>
         </View>
 
-        {/* Right Column: Tempo Controls */}
         <View style={styles.controlsSection}>
-
-          {/* Tempo Controls - Bottom */}
           <View style={styles.tempoSection}>
             <View style={styles.tempoHeaderRow}>
               <Text style={styles.tempoTitle}>Tempo</Text>
