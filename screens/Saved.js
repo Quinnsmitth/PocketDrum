@@ -1,5 +1,6 @@
 
 import { useState, useCallback } from 'react';
+
 import {
   View,
   Text,
@@ -8,16 +9,20 @@ import {
   Pressable,
   Alert,
 } from 'react-native';
+
 import { useFocusEffect } from '@react-navigation/native';
 
 import { NavBar } from './NavBar';
-import { getPatterns, deletePattern } from '../storage/patterns';
+
+import {
+  getPatterns,
+  deletePattern,
+} from '../firebase/database';
 
 export function Saved({ navigation }) {
   const [patterns, setPatterns] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // Load saved patterns whenever this screen becomes active
   useFocusEffect(
     useCallback(() => {
       loadPatterns();
@@ -27,10 +32,16 @@ export function Saved({ navigation }) {
   async function loadPatterns() {
     try {
       setLoading(true);
+
       const savedPatterns = await getPatterns();
       setPatterns(savedPatterns);
     } catch (error) {
       console.error('Could not load patterns:', error);
+
+      Alert.alert(
+        'Loading Failed',
+        error.message || 'Could not load your saved beats.'
+      );
     } finally {
       setLoading(false);
     }
@@ -53,7 +64,12 @@ export function Saved({ navigation }) {
               await deletePattern(id);
               await loadPatterns();
             } catch (error) {
-              Alert.alert('Error', 'Could not delete pattern.');
+              console.error('Delete error:', error);
+
+              Alert.alert(
+                'Error',
+                'Could not delete pattern.'
+              );
             }
           },
         },
@@ -65,7 +81,10 @@ export function Saved({ navigation }) {
     return (
       <View style={styles.patternCard}>
         <View style={styles.patternInfo}>
-          <Text style={styles.patternName}>{item.name}</Text>
+          <Text style={styles.patternName}>
+            {item.name}
+          </Text>
+
           <Text style={styles.patternBpm}>
             {item.bpm} BPM
           </Text>
@@ -96,6 +115,7 @@ export function Saved({ navigation }) {
   return (
     <View style={styles.screen}>
       <Text style={styles.header}>Saved Beats</Text>
+
       <Text style={styles.subtitle}>
         Your collection of drum patterns
       </Text>
@@ -128,23 +148,27 @@ const styles = StyleSheet.create({
     paddingTop: 65,
     paddingBottom: 82,
   },
+
   header: {
     fontSize: 30,
     fontWeight: 'bold',
     color: 'black',
     textAlign: 'center',
   },
+
   subtitle: {
     color: 'grey',
     textAlign: 'center',
     marginTop: 8,
     marginBottom: 20,
   },
+
   list: {
     paddingHorizontal: 16,
     paddingBottom: 20,
     flexGrow: 1,
   },
+
   patternCard: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -156,30 +180,36 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     gap: 10,
   },
+
   patternInfo: {
     flex: 1,
   },
+
   patternName: {
     fontSize: 17,
     fontWeight: 'bold',
     color: 'black',
   },
+
   patternBpm: {
     fontSize: 13,
     color: 'grey',
     marginTop: 5,
   },
+
   playButton: {
     backgroundColor: 'black',
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 8,
   },
+
   buttonText: {
     color: 'white',
     fontWeight: 'bold',
     fontSize: 11,
   },
+
   deleteButton: {
     borderWidth: 1,
     borderColor: 'black',
@@ -187,11 +217,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 8,
   },
+
   deleteText: {
     color: 'black',
     fontWeight: 'bold',
     fontSize: 10,
   },
+
   message: {
     textAlign: 'center',
     color: 'grey',
