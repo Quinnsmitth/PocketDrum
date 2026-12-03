@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback, useEffect } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 
 import {
   Text,
@@ -12,12 +12,33 @@ import {
   Alert,
 } from 'react-native';
 
-
 import { useFocusEffect } from '@react-navigation/native';
 import * as ScreenOrientation from 'expo-screen-orientation';
+import { useAudioPlayer } from 'expo-audio';
 
-import { savePattern, getPatterns} from '../firebase/database';
+import { savePattern, getPatterns } from '../firebase/database';
 import { auth } from '../firebase/config';
+
+// Audio files for each instrument.
+const SOUNDS = {
+  kick: require('../assets/sounds/kick-punch-beater.wav'),
+  snare: require('../assets/sounds/snare-crisp.wav'),
+  hiHat: require('../assets/sounds/hat-closed.wav'),
+  cymbal: require('../assets/sounds/cymbal-modal.wav'),
+  tom1: require('../assets/sounds/kick-boom-click.wav'),
+  tom2: require('../assets/sounds/kick-click-click.wav'),
+  clap: require('../assets/sounds/clap-wide.wav'),
+};
+
+const INSTRUMENTS = [
+  'Kick',
+  'Snare',
+  'Hi-hat',
+  'Cymbal',
+  'Tom1',
+  'Tom2',
+  'Clap',
+];
 
 export function Sequencer({ navigation, route }) {
   const { width } = useWindowDimensions();
@@ -25,15 +46,45 @@ export function Sequencer({ navigation, route }) {
   const stepWidth = Math.max(22, Math.min(44, (width - 240) / 16));
   const gridWidth = (stepWidth + 2) * 16;
 
-  const instruments = [
-    'Kick',
-    'Snare',
-    'Hi-hat',
-    'Cymbal',
-    'Tom1',
-    'Tom2',
-    'Base',
+  // Create one audio player for each instrument.
+  const kickPlayer = useAudioPlayer(SOUNDS.kick);
+  const snarePlayer = useAudioPlayer(SOUNDS.snare);
+  const hiHatPlayer = useAudioPlayer(SOUNDS.hiHat);
+  const cymbalPlayer = useAudioPlayer(SOUNDS.cymbal);
+  const tom1Player = useAudioPlayer(SOUNDS.tom1);
+  const tom2Player = useAudioPlayer(SOUNDS.tom2);
+  const clapPlayer = useAudioPlayer(SOUNDS.clap);
+
+  const players = [
+    kickPlayer,
+    snarePlayer,
+    hiHatPlayer,
+    cymbalPlayer,
+    tom1Player,
+    tom2Player,
+    clapPlayer,
   ];
+
+  // Load a saved pattern if one was passed through navigation.
+  const [pattern, setPattern] = useState(() =>
+    route.params?.pattern?.pattern ??
+    Array.from({ length: 7 }, () => Array(16).fill(false))
+  );
+
+  const [bpm, setBpm] = useState(() =>
+    route.params?.pattern?.bpm ?? 120
+  );
+
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [currentStep, setCurrentStep] = useState(-1);
+
+  const patternRef = useRef(pattern);
+  const stepRef = useRef(0);
+  const timerRef = useRef(null);
+
+  useEffect(() => {
+    patternRef.current = pattern;
+  }, [pattern]);
 
   // Lock landscape while on the sequencer.
   useFocusEffect(
@@ -54,76 +105,168 @@ export function Sequencer({ navigation, route }) {
     }, [])
   );
 
-  // Load a saved pattern if one was passed through navigation.
-  const [pattern, setPattern] = useState(() =>
-    route.params?.pattern?.pattern ??
-    Array.from({ length: 7 }, () => Array(16).fill(false))
-  );
+  // Play all active instruments on a particular step.
+  const playStep = useCallback((stepIndex) => {
+    setCurrentStep(stepIndex);
 
-  const [bpm, setBpm] = useState(() =>
-    route.params?.pattern?.bpm ?? 120
-  );
+    players.forEach((player, rowIndex) => {
+      const isActive = patternRef.current?.[rowIndex]?.[stepIndex];
 
-const [isPlaying, setIsPlaying] = useState(false);
+      if (isActive) {
+        Promise.resolve(player.seekTo(0))
+          .then(() => {
+            player.play();
+          })
+          .catch((error) => {
+            console.error(
+              `Error playing ${INSTRUMENTS[rowIndex]}:`,
+              error
+            );
+          });
+      }
+    });
+  }, [
+    kickPlayer,
+    snarePlayer,
+    hiHatPlayer,
+    cymbalPlayer,
+    tom1Player,
+    tom2Player,
+    clapPlayer,
+  ]);
 
-useEffect(() => {
-  if (route.params?.mode !== 'recent') return;
-
-  let isActive = true;
-
-  const loadRecentPattern = async () => {
-    if (!auth.currentUser) {
-      Alert.alert(
-        'Login Required',
-        'Please log in to continue editing your saved patterns.'
-      );
-      return;
+  // Start playback from step one.
+  const startPlayback = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
     }
 
-    try {
-      const patterns = await getPatterns();
+    stepRef.current = 0;
+    playStep(0);
+    setIsPlaying(true);
+  }, [playStep]);
 
-      if (!isActive) return;
+  // Stop playback.
+  const stopPlayback = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
 
-      if (patterns.length === 0) {
+    players.forEach((player) => {
+      player.pause();
+    });
+
+    setCurrentStep(-1);
+    setIsPlaying(false);
+  }, [
+    kickPlayer,
+    snarePlayer,
+    hiHatPlayer,
+    cymbalPlayer,
+    tom1Player,
+    tom2Player,
+    clapPlayer,
+  ]);
+
+  // Advance through the 16 steps based on BPM.
+  useEffect(() => {
+    if (!isPlaying) return;
+
+    const safeBpm = Math.max(40, Math.min(200, bpm));
+    const stepDuration = 60000 / (safeBpm * 4);
+
+    timerRef.current = setInterval(() => {
+      stepRef.current = (stepRef.current + 1) % 16;
+      playStep(stepRef.current);
+    }, stepDuration);
+
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
+    };
+  }, [isPlaying, bpm, playStep]);
+
+  // Clean up audio when the component unmounts.
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+      }
+
+      players.forEach((player) => {
+        player.pause();
+      });
+    };
+  }, [
+    kickPlayer,
+    snarePlayer,
+    hiHatPlayer,
+    cymbalPlayer,
+    tom1Player,
+    tom2Player,
+    clapPlayer,
+  ]);
+
+  // Load the most recently saved pattern.
+  useEffect(() => {
+    if (route.params?.mode !== 'recent') return;
+
+    let isActive = true;
+
+    const loadRecentPattern = async () => {
+      if (!auth.currentUser) {
         Alert.alert(
-          'No Saved Patterns',
-          'You have not saved any drum patterns yet.'
+          'Login Required',
+          'Please log in to continue editing your saved patterns.'
         );
         return;
       }
 
-      // The first pattern is the most recently saved.
-      const latestPattern = patterns[0];
+      try {
+        const patterns = await getPatterns();
 
-      if (!Array.isArray(latestPattern.pattern)) {
-        throw new Error('The saved pattern has an invalid format.');
+        if (!isActive) return;
+
+        if (patterns.length === 0) {
+          Alert.alert(
+            'No Saved Patterns',
+            'You have not saved any drum patterns yet.'
+          );
+          return;
+        }
+
+        const latestPattern = patterns[0];
+
+        if (!Array.isArray(latestPattern.pattern)) {
+          throw new Error('The saved pattern has an invalid format.');
+        }
+
+        setPattern(latestPattern.pattern);
+        setBpm(latestPattern.bpm ?? 120);
+
+        console.log('Loaded recent pattern:', latestPattern.name);
+      } catch (error) {
+        console.error('Error loading pattern:', error);
+
+        if (isActive) {
+          Alert.alert(
+            'Loading Failed',
+            error.message || 'Could not load your recent pattern.'
+          );
+        }
       }
+    };
 
-      setPattern(latestPattern.pattern);
-      setBpm(latestPattern.bpm ?? 120);
+    loadRecentPattern();
 
-      console.log('Loaded recent pattern:', latestPattern.name);
-
-    } catch (error) {
-      console.error('Error loading recent pattern:', error);
-
-      if (isActive) {
-        Alert.alert(
-          'Loading Failed',
-          error.message || 'Could not load your recent pattern.'
-        );
-      }
-    }
-  };
-
-  loadRecentPattern();
-
-  return () => {
-    isActive = false;
-  };
-}, [route.params?.mode]);
-
+    return () => {
+      isActive = false;
+    };
+  }, [route.params?.mode]);
 
   // Toggle a step.
   const toggleStep = (rowIndex, stepIndex) => {
@@ -173,7 +316,7 @@ useEffect(() => {
             name: trimmedName,
             bpm,
             pattern,
-            instruments,
+            instruments: INSTRUMENTS,
           });
 
           Alert.alert(
@@ -195,6 +338,7 @@ useEffect(() => {
   };
 
   const goHome = () => {
+    stopPlayback();
     navigation.navigate('Home');
   };
 
@@ -216,7 +360,7 @@ useEffect(() => {
               styles.controlBtn,
               isPlaying && styles.activeControlBtn,
             ]}
-            onPress={() => setIsPlaying(true)}
+            onPress={startPlayback}
           >
             <Text style={styles.controlBtnText}>▶ Play</Text>
           </Pressable>
@@ -226,7 +370,7 @@ useEffect(() => {
               styles.controlBtn,
               !isPlaying && styles.activeControlBtn,
             ]}
-            onPress={() => setIsPlaying(false)}
+            onPress={stopPlayback}
           >
             <Text style={styles.controlBtnText}>⏹ Stop</Text>
           </Pressable>
@@ -248,7 +392,7 @@ useEffect(() => {
       </View>
 
       <Text style={styles.statusText}>
-        {isPlaying ? 'Playing...' : 'Stopped'}
+        {isPlaying ? `Playing step ${currentStep + 1} of 16` : 'Stopped'}
       </Text>
 
       <View style={styles.mainLayout}>
@@ -279,6 +423,7 @@ useEffect(() => {
                           marginRight: 2,
                         },
                         index % 4 === 0 && styles.boldStepNumber,
+                        currentStep === index && styles.currentStepNumber,
                       ]}
                     >
                       {index + 1}
@@ -286,7 +431,7 @@ useEffect(() => {
                   ))}
                 </View>
 
-                {instruments.map((instrument, rowIndex) => (
+                {INSTRUMENTS.map((instrument, rowIndex) => (
                   <View
                     key={rowIndex}
                     style={styles.instrumentBlock}
@@ -296,7 +441,7 @@ useEffect(() => {
                     </Text>
 
                     <View style={styles.stepsRow}>
-                      {pattern[rowIndex].map((step, stepIndex) => (
+                      {(pattern[rowIndex] || []).map((step, stepIndex) => (
                         <Pressable
                           key={stepIndex}
                           onPress={() =>
@@ -308,6 +453,8 @@ useEffect(() => {
                             step
                               ? styles.stepActive
                               : styles.stepInactive,
+                            currentStep === stepIndex &&
+                              styles.currentStep,
                           ]}
                         />
                       ))}
@@ -475,6 +622,11 @@ const styles = StyleSheet.create({
     color: '#111111',
   },
 
+  currentStepNumber: {
+    color: '#007aff',
+    fontWeight: 'bold',
+  },
+
   instrumentBlock: {
     marginBottom: 3,
   },
@@ -505,6 +657,11 @@ const styles = StyleSheet.create({
   stepActive: {
     backgroundColor: '#1c1c1e',
     borderColor: '#1c1c1e',
+  },
+
+  currentStep: {
+    borderColor: '#007aff',
+    borderWidth: 2,
   },
 
   legendRow: {
