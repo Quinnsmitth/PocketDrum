@@ -141,7 +141,7 @@ export function Home({ navigation }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#101522',
     paddingTop: 65,
     paddingBottom: 24,
     alignItems: 'center',
@@ -159,14 +159,16 @@ const styles = StyleSheet.create({
   header: {
     fontSize: 35,
     fontWeight: '900',
-    color: '#000000',
+    color: '#FFFFFF',
   },
 
   accountButton: {
-    backgroundColor: '#000000',
+    backgroundColor: '#293244',
     paddingHorizontal: 16,
     paddingVertical: 11,
     borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#384357',
   },
 
   accountButtonText: {
@@ -177,7 +179,7 @@ const styles = StyleSheet.create({
   },
 
   welcomeText: {
-    color: '#555555',
+    color: '#929BAD',
     fontSize: 13,
     alignSelf: 'flex-start',
     marginLeft: '4%',
@@ -185,93 +187,96 @@ const styles = StyleSheet.create({
   },
 
   topBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#293244',
     borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#000000',
-    padding: 12,
+    borderWidth: 1,
+    borderColor: '#384357',
+    padding: 16,
+    justifyContent: 'center',
   },
 
   topBoxButton: {
-    height: 60,
+    height: 55,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 10,
-    backgroundColor: '#000000',
-    marginTop: 20,
+    backgroundColor: '#36B58A',
+    borderWidth: 1,
+    borderColor: '#58D5A9',
+    marginTop: 15,
   },
 
   middleBox: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#293244',
     borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#888888',
+    borderWidth: 1,
+    borderColor: '#384357',
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   middleBoxButton: {
-    height: 60,
-    width: '94%',
+    height: 55,
+    width: '90%',
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 10,
-    borderWidth: 2,
-    borderColor: '#000000',
+    backgroundColor: '#36B58A',
+    borderWidth: 1,
+    borderColor: '#58D5A9',
     marginTop: 20,
   },
 
   savedButton: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 20,
-    borderWidth: 2,
-    borderColor: '#888888',
+    backgroundColor: '#293244',
+    borderRadius: 15,
+    borderWidth: 1,
+    borderColor: '#384357',
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   sectionText: {
     textAlign: 'center',
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 20,
     fontWeight: 'bold',
   },
 
   savedButtonText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
   },
 
   buttonText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 16,
     fontWeight: 'bold',
-    color: 'White',
   },
 
   topBoxHeader: {
     fontSize: 20,
     fontWeight: 'bold',
     marginTop: 5,
-    color: '#000000',
+    color: '#FFFFFF',
   },
 
   topBoxBody: {
-    color: '#666666',
-    marginTop: 20,
+    color: '#929BAD',
+    marginTop: 15,
   },
 
   drumPadButton: {
     width: '92%',
     height: 60,
     marginTop: 'auto',
-    borderWidth: 2,
-    borderColor: '#000000',
+    borderWidth: 1,
+    borderColor: '#58D5A9',
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: '#000000',
+    backgroundColor: '#36B58A',
   },
 
   drumPadButtonText: {

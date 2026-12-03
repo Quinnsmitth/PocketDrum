@@ -18,7 +18,12 @@ export function NavBar({ active, navigation }) {
               focused && styles.nav_icons_active,
             ]}
           >
-            <Text style={focused ? styles.nav_text_active : null}>
+            <Text
+              style={[
+                styles.nav_text,
+                focused && styles.nav_text_active,
+              ]}
+            >
               {name === 'DrumPad' ? 'Drum Pad' : name}
             </Text>
           </Pressable>
@@ -30,13 +35,13 @@ export function NavBar({ active, navigation }) {
 
 const styles = StyleSheet.create({
   nav: {
-    backgroundColor: 'white',
+    backgroundColor: '#101522',
     height: 85,
     width: '100%',
     position: 'absolute',
     bottom: 0,
     left: 0,
-    borderColor: 'grey',
+    borderColor: '#384357',
     borderTopWidth: 1,
     justifyContent: 'space-evenly',
     alignItems: 'center',
@@ -46,19 +51,27 @@ const styles = StyleSheet.create({
   nav_icons: {
     width: '23%',
     height: 55,
+    backgroundColor: '#293244',
     borderWidth: 1,
-    borderColor: 'grey',
+    borderColor: '#384357',
     borderRadius: 10,
     justifyContent: 'center',
     alignItems: 'center',
   },
 
   nav_icons_active: {
-    backgroundColor: '#eee',
-    borderColor: 'black',
+    backgroundColor: '#36B58A',
+    borderColor: '#58D5A9',
+  },
+
+  nav_text: {
+    color: '#929BAD',
+    fontSize: 12,
+    fontWeight: '600',
   },
 
   nav_text_active: {
+    color: '#FFFFFF',
     fontWeight: 'bold',
   },
 });

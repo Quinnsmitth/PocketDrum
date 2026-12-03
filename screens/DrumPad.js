@@ -80,7 +80,7 @@ export default function DrumPad({ navigation }) {
   return (
     <View style={styles.container}>
       <View style={styles.content}>
-        <Text style={styles.title}>DRUM PAD</Text>
+        <Text style={styles.title}>Drum Pad</Text>
 
         <Text style={styles.subtitle}>
           Tap a pad to play a sound
@@ -101,31 +101,29 @@ export default function DrumPad({ navigation }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#000000',
+    backgroundColor: '#101522',
   },
 
   content: {
     flex: 1,
-    paddingTop: 55,
-    paddingHorizontal: 16,
-
-    // Reserve space for the absolute-positioned NavBar
-    paddingBottom: 160,
+    paddingTop: 45,
+    paddingHorizontal: 24,
+    paddingBottom: 105,
   },
 
   title: {
     color: '#FFFFFF',
     fontSize: 28,
-    fontWeight: 'bold',
+    fontWeight: '700',
     textAlign: 'center',
     marginBottom: 6,
   },
 
   subtitle: {
-    color: '#999999',
+    color: '#929BAD',
     fontSize: 14,
     textAlign: 'center',
-    marginBottom: 20,
+    marginBottom: 22,
   },
 
   padContainer: {
@@ -139,23 +137,24 @@ const styles = StyleSheet.create({
   pad: {
     width: '31%',
     height: '31%',
-    backgroundColor: '#FFFFFF',
+    backgroundColor: '#293244',
     borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#FFFFFF',
+    borderColor: '#384357',
   },
 
   padPressed: {
-    backgroundColor: '#999999',
+    backgroundColor: '#36B58A',
+    borderColor: '#58D5A9',
     transform: [{ scale: 0.96 }],
   },
 
   padText: {
-    color: '#000000',
+    color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: 'bold',
+    fontWeight: '700',
     textAlign: 'center',
   },
 });

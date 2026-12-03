@@ -144,7 +144,7 @@ export function Saved({ navigation }) {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: 'white',
+    backgroundColor: '#101522',
     paddingTop: 65,
     paddingBottom: 82,
   },
@@ -152,12 +152,12 @@ const styles = StyleSheet.create({
   header: {
     fontSize: 30,
     fontWeight: 'bold',
-    color: 'black',
+    color: '#FFFFFF',
     textAlign: 'center',
   },
 
   subtitle: {
-    color: 'grey',
+    color: '#929BAD',
     textAlign: 'center',
     marginTop: 8,
     marginBottom: 20,
@@ -172,9 +172,9 @@ const styles = StyleSheet.create({
   patternCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: 'white',
+    backgroundColor: '#293244',
     borderWidth: 1,
-    borderColor: '#cccccc',
+    borderColor: '#384357',
     borderRadius: 12,
     padding: 15,
     marginBottom: 12,
@@ -188,45 +188,47 @@ const styles = StyleSheet.create({
   patternName: {
     fontSize: 17,
     fontWeight: 'bold',
-    color: 'black',
+    color: '#FFFFFF',
   },
 
   patternBpm: {
     fontSize: 13,
-    color: 'grey',
+    color: '#929BAD',
     marginTop: 5,
   },
 
   playButton: {
-    backgroundColor: 'black',
+    backgroundColor: '#36B58A',
+    borderWidth: 1,
+    borderColor: '#58D5A9',
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 8,
   },
 
   buttonText: {
-    color: 'white',
+    color: '#FFFFFF',
     fontWeight: 'bold',
     fontSize: 11,
   },
 
   deleteButton: {
     borderWidth: 1,
-    borderColor: 'black',
+    borderColor: '#929BAD',
     paddingVertical: 10,
     paddingHorizontal: 10,
     borderRadius: 8,
   },
 
   deleteText: {
-    color: 'black',
+    color: '#929BAD',
     fontWeight: 'bold',
     fontSize: 10,
   },
 
   message: {
     textAlign: 'center',
-    color: 'grey',
+    color: '#929BAD',
     marginTop: 40,
     paddingHorizontal: 20,
   },

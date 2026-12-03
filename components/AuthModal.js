@@ -44,9 +44,9 @@ export default function AuthModal({ visible, onClose }) {
 
       if (isRegistering) {
         await registerUser(email.trim(), password, username.trim());
-        } else {
-         await loginUser(email.trim(), password);
-        }
+      } else {
+        await loginUser(email.trim(), password);
+      }
 
       setUsername("");
       setEmail("");
@@ -66,7 +66,7 @@ export default function AuthModal({ visible, onClose }) {
       presentationStyle="fullScreen"
       onRequestClose={onClose}
     >
-      <StatusBar barStyle="light-content" backgroundColor="#000000" />
+      <StatusBar barStyle="light-content" backgroundColor="#101522" />
 
       <KeyboardAvoidingView
         style={styles.container}
@@ -95,7 +95,7 @@ export default function AuthModal({ visible, onClose }) {
             <TextInput
               style={styles.input}
               placeholder="Username"
-              placeholderTextColor="#777777"
+              placeholderTextColor="#929BAD"
               value={username}
               onChangeText={setUsername}
               autoCapitalize="none"
@@ -105,7 +105,7 @@ export default function AuthModal({ visible, onClose }) {
           <TextInput
             style={styles.input}
             placeholder="Email Address"
-            placeholderTextColor="#777777"
+            placeholderTextColor="#929BAD"
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -116,7 +116,7 @@ export default function AuthModal({ visible, onClose }) {
           <TextInput
             style={styles.input}
             placeholder="Password"
-            placeholderTextColor="#777777"
+            placeholderTextColor="#929BAD"
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -129,7 +129,7 @@ export default function AuthModal({ visible, onClose }) {
             disabled={loading}
           >
             {loading ? (
-              <ActivityIndicator color="#000000" />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.submitText}>
                 {isRegistering ? "CREATE ACCOUNT" : "LOG IN"}
@@ -165,71 +165,86 @@ export default function AuthModal({ visible, onClose }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#000000",
+    backgroundColor: "#101522",
     paddingHorizontal: 28,
   },
+
   header: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
     paddingTop: Platform.OS === "ios" ? 65 : 35,
   },
+
   logo: {
     color: "#FFFFFF",
     fontSize: 16,
     fontWeight: "900",
     letterSpacing: 3,
   },
+
   closeButton: {
     width: 38,
     height: 38,
     borderRadius: 19,
-    backgroundColor: "#1A1A1A",
+    backgroundColor: "#293244",
+    borderWidth: 1,
+    borderColor: "#384357",
     justifyContent: "center",
     alignItems: "center",
   },
+
   closeText: {
     color: "#FFFFFF",
     fontSize: 18,
   },
+
   content: {
     flex: 1,
     justifyContent: "center",
   },
+
   title: {
     color: "#FFFFFF",
     fontSize: 34,
     fontWeight: "900",
     marginBottom: 10,
   },
+
   subtitle: {
-    color: "#999999",
+    color: "#929BAD",
     fontSize: 15,
     marginBottom: 35,
   },
+
   input: {
-    backgroundColor: "#171717",
+    backgroundColor: "#293244",
     borderWidth: 1,
-    borderColor: "#333333",
+    borderColor: "#384357",
     borderRadius: 10,
     padding: 17,
     color: "#FFFFFF",
     fontSize: 15,
     marginBottom: 15,
   },
+
   submitButton: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#36B58A",
+    borderWidth: 1,
+    borderColor: "#58D5A9",
     padding: 18,
     borderRadius: 10,
     alignItems: "center",
     marginTop: 10,
   },
+
   submitText: {
-    color: "#000000",
+    color: "#FFFFFF",
     fontSize: 14,
     fontWeight: "900",
     letterSpacing: 1.5,
   },
+
   switchContainer: {
     flexDirection: "row",
     justifyContent: "center",
@@ -237,17 +252,20 @@ const styles = StyleSheet.create({
     marginTop: 25,
     gap: 6,
   },
+
   switchText: {
-    color: "#999999",
+    color: "#929BAD",
     fontSize: 14,
   },
+
   switchLink: {
-    color: "#FFFFFF",
+    color: "#58D5A9",
     fontWeight: "800",
     fontSize: 14,
   },
+
   footer: {
-    color: "#555555",
+    color: "#929BAD",
     textAlign: "center",
     fontSize: 11,
     fontWeight: "800",
