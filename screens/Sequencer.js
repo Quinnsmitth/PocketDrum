@@ -1,5 +1,5 @@
 
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect } from 'react';
 
 import {
   Text,
@@ -12,10 +12,11 @@ import {
   Alert,
 } from 'react-native';
 
+
 import { useFocusEffect } from '@react-navigation/native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
-import { savePattern } from '../firebase/database';
+import { savePattern, getPatterns} from '../firebase/database';
 import { auth } from '../firebase/config';
 
 export function Sequencer({ navigation, route }) {
@@ -63,7 +64,66 @@ export function Sequencer({ navigation, route }) {
     route.params?.pattern?.bpm ?? 120
   );
 
-  const [isPlaying, setIsPlaying] = useState(false);
+const [isPlaying, setIsPlaying] = useState(false);
+
+useEffect(() => {
+  if (route.params?.mode !== 'recent') return;
+
+  let isActive = true;
+
+  const loadRecentPattern = async () => {
+    if (!auth.currentUser) {
+      Alert.alert(
+        'Login Required',
+        'Please log in to continue editing your saved patterns.'
+      );
+      return;
+    }
+
+    try {
+      const patterns = await getPatterns();
+
+      if (!isActive) return;
+
+      if (patterns.length === 0) {
+        Alert.alert(
+          'No Saved Patterns',
+          'You have not saved any drum patterns yet.'
+        );
+        return;
+      }
+
+      // The first pattern is the most recently saved.
+      const latestPattern = patterns[0];
+
+      if (!Array.isArray(latestPattern.pattern)) {
+        throw new Error('The saved pattern has an invalid format.');
+      }
+
+      setPattern(latestPattern.pattern);
+      setBpm(latestPattern.bpm ?? 120);
+
+      console.log('Loaded recent pattern:', latestPattern.name);
+
+    } catch (error) {
+      console.error('Error loading recent pattern:', error);
+
+      if (isActive) {
+        Alert.alert(
+          'Loading Failed',
+          error.message || 'Could not load your recent pattern.'
+        );
+      }
+    }
+  };
+
+  loadRecentPattern();
+
+  return () => {
+    isActive = false;
+  };
+}, [route.params?.mode]);
+
 
   // Toggle a step.
   const toggleStep = (rowIndex, stepIndex) => {
