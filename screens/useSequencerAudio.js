@@ -1,4 +1,3 @@
-
 import { useAudioPlayer } from 'expo-audio';
 import {
   useCallback,
@@ -8,7 +7,6 @@ import {
   useState,
 } from 'react';
 
-// One audio player for each sequencer instrument.
 const SOUNDS = {
   kick: require('../assets/sounds/kick-punch-beater.wav'),
   snare: require('../assets/sounds/snare-crisp.wav'),
@@ -20,7 +18,7 @@ const SOUNDS = {
 };
 
 export function useSequencerAudio(pattern, bpm) {
-  // These hooks must remain at the top level.
+  // Create one audio player for each instrument.
   const kickPlayer = useAudioPlayer(SOUNDS.kick);
   const snarePlayer = useAudioPlayer(SOUNDS.snare);
   const hiHatPlayer = useAudioPlayer(SOUNDS.hiHat);
@@ -57,10 +55,10 @@ export function useSequencerAudio(pattern, bpm) {
   const [isPlaying, setIsPlaying] = useState(false);
   const [currentStep, setCurrentStep] = useState(-1);
 
-  // Keep the latest pattern available to the playback timer.
+  // Always use the latest pattern without restarting the audio players.
   patternRef.current = pattern;
 
-  // Play every instrument enabled on the selected step.
+  // Play all active instruments for one sequencer step.
   const playStep = useCallback(
     (stepIndex) => {
       setCurrentStep(stepIndex);
@@ -70,7 +68,6 @@ export function useSequencerAudio(pattern, bpm) {
           patternRef.current?.[rowIndex]?.[stepIndex];
 
         if (isActive) {
-          // Rewind each sound before playing it.
           Promise.resolve(player.seekTo(0))
             .then(() => player.play())
             .catch((error) => {
@@ -85,21 +82,20 @@ export function useSequencerAudio(pattern, bpm) {
     [players]
   );
 
-  // Start from the first step.
   const startPlayback = useCallback(() => {
     if (timerRef.current) {
-      clearInterval(timerRef.current);
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
     }
 
     stepRef.current = 0;
-    playStep(0);
+    setCurrentStep(-1);
     setIsPlaying(true);
-  }, [playStep]);
+  }, []);
 
-  // Stop playback and clear the step indicator.
   const stopPlayback = useCallback(() => {
     if (timerRef.current) {
-      clearInterval(timerRef.current);
+      clearTimeout(timerRef.current);
       timerRef.current = null;
     }
 
@@ -111,31 +107,43 @@ export function useSequencerAudio(pattern, bpm) {
     setIsPlaying(false);
   }, [players]);
 
-  // Advance through the 16 steps.
+  // Schedule each step against a target time to reduce timer drift.
   useEffect(() => {
-    if (!isPlaying) return;
+    if (!isPlaying) {
+      return;
+    }
 
     const safeBpm = Math.max(40, Math.min(200, bpm));
     const stepDuration = 60000 / (safeBpm * 4);
 
-    timerRef.current = setInterval(() => {
-      stepRef.current = (stepRef.current + 1) % 16;
+    let nextStepTime = Date.now();
+
+    const scheduleNextStep = () => {
       playStep(stepRef.current);
-    }, stepDuration);
+
+      stepRef.current = (stepRef.current + 1) % 16;
+      nextStepTime += stepDuration;
+
+      const delay = Math.max(0, nextStepTime - Date.now());
+
+      timerRef.current = setTimeout(scheduleNextStep, delay);
+    };
+
+    scheduleNextStep();
 
     return () => {
       if (timerRef.current) {
-        clearInterval(timerRef.current);
+        clearTimeout(timerRef.current);
         timerRef.current = null;
       }
     };
   }, [isPlaying, bpm, playStep]);
 
-  // Clean up audio and timers when the screen unmounts.
+  // Clean up players when the screen using this hook unmounts.
   useEffect(() => {
     return () => {
       if (timerRef.current) {
-        clearInterval(timerRef.current);
+        clearTimeout(timerRef.current);
       }
 
       players.forEach((player) => {
