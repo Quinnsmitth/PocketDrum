@@ -1,3 +1,4 @@
+
 import React, { useState, useCallback, useEffect } from 'react';
 
 import {
@@ -15,7 +16,6 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as ScreenOrientation from 'expo-screen-orientation';
 
 import { savePattern, getPatterns } from '../firebase/database';
-import { auth } from '../firebase/config';
 import { useSequencerAudio } from './useSequencerAudio';
 
 const INSTRUMENTS = [
@@ -166,11 +166,32 @@ export default function Sequencer({ navigation, route }) {
 
       {/* Header */}
       <View style={styles.header}>
-        <View>
-          <Text style={styles.title}>Beat editor</Text>
-          <Text style={styles.subtitle}>
-            Basic groove · Classic kit
-          </Text>
+        <View style={styles.headerLeft}>
+          <View>
+            <Text style={styles.title}>Beat editor</Text>
+            <Text style={styles.subtitle}>
+              Basic groove · Classic kit
+            </Text>
+          </View>
+
+          {/* BPM controls beside the title */}
+          <View style={styles.tempoContainer}>
+            <Pressable
+              style={styles.tempoButton}
+              onPress={() => changeBpm(-5)}
+            >
+              <Text style={styles.tempoButtonText}>−</Text>
+            </Pressable>
+
+            <Text style={styles.bpmText}>{bpm} BPM</Text>
+
+            <Pressable
+              style={styles.tempoButton}
+              onPress={() => changeBpm(5)}
+            >
+              <Text style={styles.tempoButtonText}>+</Text>
+            </Pressable>
+          </View>
         </View>
 
         <View style={styles.headerButtons}>
@@ -229,6 +250,7 @@ export default function Sequencer({ navigation, route }) {
                 style={[
                   styles.stepNumber,
                   { width: stepWidth },
+                  index % 4 === 0 && styles.beatBoundary,
                 ]}
               >
                 <Text style={styles.stepNumberText}>
@@ -269,27 +291,6 @@ export default function Sequencer({ navigation, route }) {
           ))}
         </View>
       </ScrollView>
-
-      {/* Tempo controls */}
-      <View style={styles.tempoContainer}>
-        <Text style={styles.tempoLabel}>TEMPO</Text>
-
-        <Pressable
-          style={styles.tempoButton}
-          onPress={() => changeBpm(-5)}
-        >
-          <Text style={styles.tempoButtonText}>−</Text>
-        </Pressable>
-
-        <Text style={styles.bpmText}>{bpm} BPM</Text>
-
-        <Pressable
-          style={styles.tempoButton}
-          onPress={() => changeBpm(5)}
-        >
-          <Text style={styles.tempoButtonText}>+</Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -300,7 +301,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#101522',
     paddingHorizontal: 20,
     paddingTop: 12,
-    paddingBottom: 12,
+    paddingBottom: 30,
   },
 
   header: {
@@ -308,6 +309,12 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     marginBottom: 8,
+  },
+
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 22,
   },
 
   title: {
@@ -362,8 +369,11 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
 
+  // Shift the entire grid away from the Dynamic Island.
   gridScroll: {
     flexGrow: 1,
+    paddingLeft: 75,
+    paddingBottom: 20,
   },
 
   stepHeader: {
@@ -372,10 +382,12 @@ const styles = StyleSheet.create({
     marginBottom: 5,
   },
 
+  // Match the square margins so numbers center over each square.
   stepNumber: {
     alignItems: 'center',
     justifyContent: 'center',
     height: 20,
+    marginHorizontal: 1,
   },
 
   stepNumberText: {
@@ -419,6 +431,7 @@ const styles = StyleSheet.create({
     borderWidth: 2,
   },
 
+  // Apply the same extra spacing to numbers and squares.
   beatBoundary: {
     marginLeft: 3,
   },
@@ -426,16 +439,7 @@ const styles = StyleSheet.create({
   tempoContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 18,
-    marginTop: 8,
-  },
-
-  tempoLabel: {
-    color: '#929BAD',
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 1,
+    gap: 8,
   },
 
   tempoButton: {
@@ -455,9 +459,9 @@ const styles = StyleSheet.create({
 
   bpmText: {
     color: '#FFFFFF',
-    fontSize: 17,
+    fontSize: 15,
     fontWeight: '700',
-    minWidth: 75,
+    minWidth: 65,
     textAlign: 'center',
   },
 });
